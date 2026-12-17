@@ -178,7 +178,7 @@ return [
             'store' => env('OPENAI_STORE', true),
             'models' => [
                 'text' => [
-                    'default' => env('OPENAI_TEXT_MODEL', 'gpt-5.6-luna'),
+                    'default' => env('OPENAI_TEXT_MODEL', 'gpt-6-luna'),
                 ],
             ],
         ],
