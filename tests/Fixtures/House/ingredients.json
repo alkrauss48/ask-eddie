@@ -7,7 +7,8 @@
         "category": "Syrups",
         "subcategory": "Fruit & Citrus",
         "type": "Non-Alcoholic",
-        "recipe_slug": "blackberry-syrup"
+        "recipe_slug": "blackberry-syrup",
+        "abv": 0
     },
     {
         "slug": "lemon-garnish",
@@ -17,7 +18,8 @@
         "category": "Other",
         "subcategory": "Garnish",
         "type": "Non-Alcoholic",
-        "recipe_slug": null
+        "recipe_slug": null,
+        "abv": 0
     },
     {
         "slug": "rye-whiskey",
@@ -27,7 +29,8 @@
         "category": "Base Spirits",
         "subcategory": "Whiskey",
         "type": "Alcoholic",
-        "recipe_slug": null
+        "recipe_slug": null,
+        "abv": null
     },
     {
         "slug": "smith-and-cross",
@@ -37,7 +40,8 @@
         "category": "Base Spirits",
         "subcategory": "Rum",
         "type": "Alcoholic",
-        "recipe_slug": null
+        "recipe_slug": null,
+        "abv": 57
     },
     {
         "slug": "tanqueray",
@@ -47,6 +51,7 @@
         "category": "Base Spirits",
         "subcategory": "Gin",
         "type": "Alcoholic",
-        "recipe_slug": null
+        "recipe_slug": null,
+        "abv": 47.3
     }
 ]

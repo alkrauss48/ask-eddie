@@ -37,7 +37,7 @@ class HouseRenderer
      * which changes its content_hash, which makes it pending for `house:embed`.
      * That chain is why bumping this is cheap: nothing has to be purged by hand.
      */
-    public const VERSION = 2;
+    public const VERSION = 3;
 
     public function __construct(private readonly TokenEstimator $tokens) {}
 
@@ -73,6 +73,10 @@ class HouseRenderer
 
         $lines[] = '';
         $lines[] = $this->buildSentence($cocktail);
+
+        if ($cocktail->abv !== null) {
+            $lines[] = $this->strengthSentence($cocktail);
+        }
 
         if ($cocktail->servings !== null) {
             $lines[] = "Serves {$cocktail->servings}.";
@@ -261,6 +265,51 @@ class HouseRenderer
         ]);
 
         return $parts === [] ? '' : implode(', ', $parts).'.';
+    }
+
+    /**
+     * How strong one glass is, the way a bartender would say it.
+     *
+     * Estimated by the site, so said as an estimate. A carbonated topper with no
+     * amount is left out of the site's figures, which makes the ABV a ceiling
+     * and the volume a floor, and the sentence says so rather than stating
+     * either as a fact.
+     *
+     * The band is there for the dense channel: "something light" has to land
+     * on a 9% drink through the passage's own words, not only through the
+     * site's Lower Alcohol tag. It is deliberately not a keyword, where it
+     * would compete with the site's own Higher/Lower Alcohol vocabulary.
+     */
+    private function strengthSentence(HouseCocktail $cocktail): string
+    {
+        $topped = $cocktail->unmeasuredToppers() !== [];
+        $shots = (float) $cocktail->shots;
+
+        $sentence = sprintf(
+            '%s %s%% ABV, roughly %s %s, %s oz in the glass%s.',
+            $topped ? 'At most' : 'About',
+            $this->figure((float) $cocktail->abv),
+            $this->figure($shots),
+            $shots === 1.0 ? 'shot' : 'shots',
+            $this->figure((float) $cocktail->volume_oz),
+            $topped ? ' before it is topped' : '',
+        );
+
+        return $sentence.' '.match (true) {
+            $cocktail->abv < 12 => 'A light drink.',
+            $cocktail->abv < 24 => 'Medium strength.',
+            default => 'A strong drink.',
+        };
+    }
+
+    /**
+     * One decimal, as the site exports it, without a trailing ".0".
+     */
+    private function figure(float $value): string
+    {
+        $formatted = number_format($value, 1, '.', '');
+
+        return str_ends_with($formatted, '.0') ? substr($formatted, 0, -2) : $formatted;
     }
 
     private function glassPhrase(?string $servedIn): ?string

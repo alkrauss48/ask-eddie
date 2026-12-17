@@ -19,9 +19,13 @@ use App\Services\House\HouseUrl;
  * including the raw exported record in "source", which is the whole site object
  * and would be a small essay of image URLs in every answer.
  *
- * Nine keys, asserted by count rather than by subset, which is the discipline
+ * Ten keys, asserted by count rather than by subset, which is the discipline
  * BookChunkCitationTest, SearchTheBooksToolTest and DrinkSummaryTest all hold.
  * No id, no slug, no content hash, no cost per ounce.
+ *
+ * "strength" is there so the model reads a figure for every drink it is
+ * handed rather than guessing one. It is the site's estimate, and its caveats
+ * travel inside it: without them Sasha states a ceiling as a fact.
  *
  * "url" is the link, and it is in here because it is the thing that makes this
  * tool's claim checkable: Sasha may name a drink because the house pours it,
@@ -34,6 +38,7 @@ readonly class CocktailSummary
      * @param  array<string, list<string>>  $bottles  the bottles in the build, grouped by style
      * @param  list<string>  $tags  the site's own facet labels
      * @param  list<string>  $collections  the menus, flights and collections this drink is on
+     * @param  array{unknown_abv?: list<string>, unmeasured_toppers?: list<string>}  $caveats  only the non-empty lists
      */
     public function __construct(
         public string $name,
@@ -45,6 +50,10 @@ readonly class CocktailSummary
         public array $collections,
         public ?string $notes,
         public string $url,
+        public ?float $abv = null,
+        public ?float $shots = null,
+        public ?float $volumeOz = null,
+        public array $caveats = [],
     ) {}
 
     /**
@@ -85,6 +94,13 @@ readonly class CocktailSummary
             // citation too, so it gets the same treatment -- a guest handed
             // "/cocktails/mai-tai" cannot check anything.
             url: HouseUrl::absolute($cocktail->url),
+            abv: $cocktail->abv,
+            shots: $cocktail->shots,
+            volumeOz: $cocktail->volume_oz,
+            caveats: array_filter(
+                $cocktail->strength_caveats ?? [],
+                fn (array $names): bool => $names !== [],
+            ),
         );
     }
 
@@ -127,6 +143,31 @@ readonly class CocktailSummary
             'on' => $this->collections,
             'notes' => $this->notes,
             'url' => $this->url,
+            'strength' => $this->strength(),
         ];
+    }
+
+    /**
+     * One glass of the main spec, as the site estimates it, or null when it could not.
+     *
+     * @return array{abv: float, shots: ?float, volume_oz: ?float, caveats?: array<string, list<string>>}|null
+     */
+    private function strength(): ?array
+    {
+        if ($this->abv === null) {
+            return null;
+        }
+
+        $strength = [
+            'abv' => $this->abv,
+            'shots' => $this->shots,
+            'volume_oz' => $this->volumeOz,
+        ];
+
+        if ($this->caveats !== []) {
+            $strength['caveats'] = $this->caveats;
+        }
+
+        return $strength;
     }
 }

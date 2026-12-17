@@ -12,6 +12,15 @@
         "ice": "Small Cubes",
         "has_straw": false,
         "servings": null,
+        "strength": {
+            "abv": 18.2,
+            "shots": 1.6,
+            "volume_oz": 5.2,
+            "unknown_abv": [],
+            "unmeasured_toppers": [
+                "Soda water (to top)"
+            ]
+        },
         "notes": null,
         "bartender_slug": null,
         "ingredients": [
@@ -55,6 +64,13 @@
         "ice": "Hot",
         "has_straw": false,
         "servings": 4,
+        "strength": {
+            "abv": 11.4,
+            "shots": 1.4,
+            "volume_oz": 7.5,
+            "unknown_abv": [],
+            "unmeasured_toppers": []
+        },
         "notes": "Keep the batter in the freezer; it holds for a month.",
         "bartender_slug": null,
         "ingredients": [
@@ -98,6 +114,7 @@
         "ice": "None",
         "has_straw": false,
         "servings": null,
+        "strength": null,
         "notes": "Express the twist over the surface and drop it in.",
         "bartender_slug": "antoine-peychaud",
         "ingredients": [

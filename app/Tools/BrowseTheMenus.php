@@ -2,6 +2,7 @@
 
 namespace App\Tools;
 
+use App\Enums\MenuSort;
 use App\Services\Retrieval\CocktailSummary;
 use App\Services\Retrieval\MenuBrowser;
 use App\Services\Retrieval\MenuQuery;
@@ -23,8 +24,8 @@ use Throwable;
  * instead of retrieving, and every row it returns is a drink that genuinely
  * carries the facets asked for.
  *
- * Each row is exactly CocktailSummary::payload(): nine keys, name,
- * description, build, bottles, served, tags, on, notes and url. No id, no slug, no
+ * Each row is exactly CocktailSummary::payload(): ten keys, name,
+ * description, build, bottles, served, tags, on, notes, url and strength. No id, no slug, no
  * content hash, no cost per ounce. The reasoning is the one
  * .ai/rules/retrieval.md gives for the eight-key passage payload and the
  * six-key survey payload: bookkeeping in a payload reads to the model as
@@ -43,7 +44,8 @@ class BrowseTheMenus implements Tool
     {
         return 'Browse the drinks the house actually pours, filtered exactly: by base spirit, '
             .'flavour, style, origin, technique, temperature, strength, prep time, an ingredient, '
-            .'or a menu, flight or collection. Every parameter is optional, so it answers "what\'s good?" with '
+            .'or a menu, flight or collection, and it can sort by estimated strength or cap it at an ABV. '
+            .'Every parameter is optional, so it answers "what\'s good?" with '
             .'no arguments. Use the "without" parameters whenever a guest rules something out -- '
             .'"nothing with whiskey" is answered exactly here and only guessed at by a search. '
             .'Every cocktail you name to a guest must have come back from this tool or the house '
@@ -64,7 +66,8 @@ class BrowseTheMenus implements Tool
             }
 
             $unrecognised = $this->browser->unrecognised($query);
-            $interpreted = $this->interpretation($this->browser->interpreted($query));
+            $interpreted = $this->interpretation($this->browser->interpreted($query))
+                .$this->strengthReading($query);
             $results = $this->browser->browse($query);
 
             if ($results->isEmpty()) {
@@ -97,6 +100,9 @@ class BrowseTheMenus implements Tool
             temperature: $this->string($request, 'temperature'),
             prepTime: $this->string($request, 'prep_time'),
             menu: $this->string($request, 'menu'),
+            maxAbv: $this->number($request, 'max_abv'),
+            minAbv: $this->number($request, 'min_abv'),
+            sort: MenuSort::tryFrom(mb_strtolower((string) $this->string($request, 'sort'))),
             limit: (int) ($request->integer('limit') ?: config('bar.menus.limit')),
         );
     }
@@ -181,6 +187,50 @@ class BrowseTheMenus implements Tool
     }
 
     /**
+     * Say back the strength filter and sort that were applied.
+     *
+     * So Sasha can tell a guest "under 15%, here's what I've got" and mean it,
+     * and so she knows the figures are the site's estimates and that a drink
+     * the site could not measure was left out rather than found too strong.
+     */
+    private function strengthReading(MenuQuery $query): string
+    {
+        $bounds = match (true) {
+            $query->maxAbv !== null && $query->minAbv !== null => 'between '.$this->percent($query->minAbv).' and '.$this->percent($query->maxAbv).' ABV',
+            $query->maxAbv !== null => 'at or under '.$this->percent($query->maxAbv).' ABV',
+            $query->minAbv !== null => 'at or over '.$this->percent($query->minAbv).' ABV',
+            default => null,
+        };
+
+        $order = match ($query->sort) {
+            MenuSort::Strongest => 'strongest first',
+            MenuSort::Lightest => 'lightest first',
+            null => null,
+        };
+
+        if ($bounds === null && $order === null) {
+            return '';
+        }
+
+        $sentence = $bounds === null
+            ? " Sorted {$order} by estimated ABV."
+            : ' Kept to drinks '.$bounds.($order === null ? '' : ", {$order}").'.';
+
+        $sentence .= ' Strength figures are estimates; say them as estimates.';
+
+        if ($bounds !== null) {
+            $sentence .= ' A drink with no estimate was left out.';
+        }
+
+        return $sentence;
+    }
+
+    private function percent(float $value): string
+    {
+        return rtrim(rtrim(number_format($value, 1, '.', ''), '0'), '.').'%';
+    }
+
+    /**
      * @param  list<string>  $values
      */
     private function list(array $values, bool $quoted = true): string
@@ -242,6 +292,20 @@ class BrowseTheMenus implements Tool
     }
 
     /**
+     * One numeric bound, or null when none was sent or it is not a number.
+     *
+     * Through strings() for the reason string() is: Request::float() on an
+     * array of one is floatval([15]), which is 1.0, and "under 1%" would
+     * silently empty the menu.
+     */
+    private function number(Request $request, string $key): ?float
+    {
+        $value = $this->string($request, $key);
+
+        return $value !== null && is_numeric(rtrim($value, '% ')) ? (float) rtrim($value, '% ') : null;
+    }
+
+    /**
      * @return array<string, mixed>
      */
     public function schema(JsonSchema $schema): array
@@ -292,6 +356,16 @@ class BrowseTheMenus implements Tool
             'menu' => $schema
                 ->string()
                 ->description('Only drinks on a particular menu, flight or collection, by its name or slug.'),
+            'max_abv' => $schema
+                ->number()
+                ->description('Only drinks at or under this estimated ABV, as a percent. Use for "something light" with a number, or "under 15%".'),
+            'min_abv' => $schema
+                ->number()
+                ->description('Only drinks at or over this estimated ABV, as a percent, for a guest who wants something with real backbone.'),
+            'sort' => $schema
+                ->string()
+                ->enum(array_column(MenuSort::cases(), 'value'))
+                ->description('strongest or lightest first, by estimated ABV. Use for "the strongest thing you make" or "what\'s the lightest thing you\'ve got".'),
             'limit' => $schema
                 ->integer()
                 ->description('How many drinks to return. Eight is plenty for a conversation.'),

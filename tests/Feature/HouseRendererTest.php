@@ -81,6 +81,25 @@ it('says nothing at all about a glass or ice the site left as None', function ()
         ->and($text)->not->toContain('None');
 });
 
+it('says how strong a drink is the way a bartender would', function (): void {
+    expect(renderedChunk(HouseSourceType::Cocktail, 'hot-buttered-rum')->text)
+        ->toContain('About 11.4% ABV, roughly 1.4 shots, 7.5 oz in the glass. A light drink.');
+});
+
+/**
+ * The soda nobody measured makes the drink longer and weaker than the figure,
+ * so the ABV is a ceiling and the volume a floor, and the passage says so.
+ */
+it('gives the strength as a ceiling when a topper was not measured', function (): void {
+    expect(renderedChunk(HouseSourceType::Cocktail, 'gin-basil-smash')->text)
+        ->toContain('At most 18.2% ABV, roughly 1.6 shots, 5.2 oz in the glass before it is topped. Medium strength.');
+});
+
+it('says nothing about strength for a drink the site could not measure', function (): void {
+    expect(renderedChunk(HouseSourceType::Cocktail, 'midnight-rambler')->text)
+        ->not->toContain('ABV');
+});
+
 it('names the menus, flights and collections a drink is on', function (): void {
     expect(renderedChunk(HouseSourceType::Cocktail, 'midnight-rambler')->text)
         ->toContain('On the Spring Menu, The Ramble flight, After Dinner collection.');

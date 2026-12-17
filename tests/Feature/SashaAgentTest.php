@@ -85,6 +85,20 @@ it('tells sasha the build comes off the house page rather than from memory', fun
 });
 
 /**
+ * The strength figures are the site's estimates, and a ceiling stated as a fact
+ * is a false claim about how hard a drink will hit.
+ */
+it('tells sasha strength is an estimate and never a selling point', function (): void {
+    $instructions = (string) app(SashaAgent::class)->instructions();
+
+    expect($instructions)->toContain('Say them as')
+        ->and($instructions)->toContain('never as exact')
+        ->and($instructions)->toContain("it's a ceiling or that it leaves something out")
+        ->and($instructions)->toContain('make strength a selling point')
+        ->and($instructions)->toContain('lead with the lightest drinks and offer a zero-proof build');
+});
+
+/**
  * The mirror of Eddie's consult rule, and the mirror of its risk: this is the
  * one path by which a book-shaped claim reaches Sasha without passing a tool of
  * her own, and a drink Eddie names is by definition not on the menus. Without

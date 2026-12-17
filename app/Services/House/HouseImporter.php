@@ -149,6 +149,8 @@ class HouseImporter
                 'category_label' => $record['category'] ?? null,
                 'subcategory_label' => $record['subcategory'] ?? null,
                 'ingredient_type' => $record['type'] ?? null,
+                // Null stays null: an unknown strength is not a 0% one.
+                'abv' => $record['abv'] ?? null,
                 'house_recipe_id' => $recipeSlug === null ? null : $recipes[$recipeSlug]->id,
                 'url' => (string) $record['url'],
             ]);
@@ -255,6 +257,7 @@ class HouseImporter
             }
 
             $unchanged = $cocktail->exists && $cocktail->content_hash === $hash && ! $force;
+            $strength = $record['strength'] ?? null;
 
             $cocktail->fill([
                 'title' => (string) $record['title'],
@@ -265,6 +268,7 @@ class HouseImporter
                 'ice' => $record['ice'] ?? null,
                 'has_straw' => (bool) ($record['has_straw'] ?? false),
                 'servings' => $record['servings'] ?? null,
+                ...$this->strengthColumns($strength),
                 'notes' => $record['notes'] ?? null,
                 'house_bartender_id' => $bartenderSlug === null ? null : $bartenders[$bartenderSlug]->id,
                 'variations' => $record['variations'] ?? [],
@@ -289,6 +293,32 @@ class HouseImporter
         $this->prune($report, 'cocktails', HouseCocktail::query(), array_keys($keyed));
 
         return $keyed;
+    }
+
+    /**
+     * The site's strength estimate, as columns.
+     *
+     * All three figures are null together when the site could not measure the
+     * drink, so "unmeasured" never reads as "0%". The caveats are stored only
+     * when the site raised one, which keeps "no caveats" a single value rather
+     * than two.
+     *
+     * @param  array<string, mixed>|null  $strength
+     * @return array{abv: float|int|null, shots: float|int|null, volume_oz: float|int|null, strength_caveats: array{unknown_abv: list<string>, unmeasured_toppers: list<string>}|null}
+     */
+    private function strengthColumns(?array $strength): array
+    {
+        $unknownAbv = array_values(array_map(strval(...), $strength['unknown_abv'] ?? []));
+        $unmeasuredToppers = array_values(array_map(strval(...), $strength['unmeasured_toppers'] ?? []));
+
+        return [
+            'abv' => $strength['abv'] ?? null,
+            'shots' => $strength['shots'] ?? null,
+            'volume_oz' => $strength['volume_oz'] ?? null,
+            'strength_caveats' => $unknownAbv === [] && $unmeasuredToppers === []
+                ? null
+                : ['unknown_abv' => $unknownAbv, 'unmeasured_toppers' => $unmeasuredToppers],
+        ];
     }
 
     /**

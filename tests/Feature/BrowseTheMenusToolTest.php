@@ -197,12 +197,64 @@ it('leads with the drinks on the most curated lists', function (): void {
     expect(namesIn(browsed())[0])->toBe('Midnight Rambler');
 });
 
-it('returns exactly the nine payload keys and nothing else', function (): void {
+it('returns exactly the ten payload keys and nothing else', function (): void {
     foreach (browsed() as $row) {
         expect(array_keys($row))->toEqualCanonicalizing([
-            'name', 'description', 'build', 'bottles', 'served', 'tags', 'on', 'notes', 'url',
-        ])->and($row)->toHaveCount(9);
+            'name', 'description', 'build', 'bottles', 'served', 'tags', 'on', 'notes', 'url', 'strength',
+        ])->and($row)->toHaveCount(10);
     }
+});
+
+/**
+ * The fixture measures Gin Basil Smash at 18.2% and Hot Buttered Rum at 11.4%,
+ * and could not measure Midnight Rambler, which goes last in both directions.
+ */
+it('puts the strongest drink first and an unmeasured one last', function (): void {
+    expect(namesIn(browsed(['sort' => 'strongest'])))
+        ->toBe(['Gin Basil Smash', 'Hot Buttered Rum', 'Midnight Rambler']);
+});
+
+it('puts the lightest drink first and an unmeasured one last', function (): void {
+    expect(namesIn(browsed(['sort' => 'lightest'])))
+        ->toBe(['Hot Buttered Rum', 'Gin Basil Smash', 'Midnight Rambler']);
+});
+
+/**
+ * An unmeasured drink cannot be shown to be under a limit, so it is left out
+ * rather than offered to a guest who said they are driving.
+ */
+it('keeps to drinks at or under an ABV and leaves out a drink with no estimate', function (): void {
+    expect(namesIn(browsed(['max_abv' => 18.2])))
+        ->toEqualCanonicalizing(['Gin Basil Smash', 'Hot Buttered Rum']);
+
+    expect(namesIn(browsed(['max_abv' => 15])))->toBe(['Hot Buttered Rum']);
+});
+
+it('keeps to drinks at or over an ABV', function (): void {
+    expect(namesIn(browsed(['min_abv' => 15])))->toBe(['Gin Basil Smash']);
+});
+
+/**
+ * Request::float() on an array of one is floatval([15]), which is 1.0, and
+ * "under 1%" would silently empty the menu.
+ */
+it('reads an ABV bound sent as a one-element array or with a percent sign', function (): void {
+    expect(namesIn(browsed(['max_abv' => [15]])))->toBe(['Hot Buttered Rum'])
+        ->and(namesIn(browsed(['max_abv' => '15%'])))->toBe(['Hot Buttered Rum']);
+});
+
+it('says back the strength filter it applied, and that the figures are estimates', function (): void {
+    $text = browsedText(['max_abv' => 15, 'sort' => 'lightest']);
+
+    expect($text)->toContain('Kept to drinks at or under 15% ABV, lightest first.')
+        ->and($text)->toContain('Strength figures are estimates')
+        ->and($text)->toContain('A drink with no estimate was left out.');
+});
+
+it('says back a strength filter even when nothing fit it', function (): void {
+    expect(browsedText(['max_abv' => 5]))
+        ->toContain('Nothing the house pours fits that.')
+        ->toContain('Kept to drinks at or under 5% ABV.');
 });
 
 it('leaks no id, slug, hash or raw exported record', function (): void {
@@ -318,7 +370,7 @@ it('requires nothing in its schema and offers both halves of every facet', funct
     expect(array_keys($schema))->toEqualCanonicalizing([
         'base_spirit', 'without_base_spirit', 'flavor', 'style', 'origin',
         'with_ingredient', 'without_ingredient', 'alcohol_level', 'technique',
-        'temperature', 'prep_time', 'menu', 'limit',
+        'temperature', 'prep_time', 'menu', 'max_abv', 'min_abv', 'sort', 'limit',
     ])->and($schema['without_base_spirit']->toArray()['description'])
         ->toContain("I don't like whiskey");
 });
