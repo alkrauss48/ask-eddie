@@ -31,7 +31,25 @@ class HouseCocktail extends Model
             'servings' => 'integer',
             'variations' => 'array',
             'source' => 'array',
+            'abv' => 'float',
+            'shots' => 'float',
+            'volume_oz' => 'float',
+            'strength_caveats' => 'array',
         ];
+    }
+
+    /**
+     * The carbonated toppers the site could not measure, so left out of its estimate.
+     *
+     * Non-empty means volume_oz is a floor and abv a ceiling: "Soda water (to
+     * top)" adds volume nobody wrote down, and a drink with more volume and the
+     * same alcohol is a weaker one.
+     *
+     * @return list<string>
+     */
+    public function unmeasuredToppers(): array
+    {
+        return array_values($this->strength_caveats['unmeasured_toppers'] ?? []);
     }
 
     /**

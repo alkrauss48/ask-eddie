@@ -27,13 +27,44 @@ function summarised(string $slug): CocktailSummary
     return CocktailSummary::fromCocktail($cocktail);
 }
 
-it('hands the model nine keys and no bookkeeping', function (): void {
+it('hands the model ten keys and no bookkeeping', function (): void {
     $payload = summarised('midnight-rambler')->payload();
 
-    expect($payload)->toHaveCount(9)
+    expect($payload)->toHaveCount(10)
         ->and(array_keys($payload))->toEqualCanonicalizing([
-            'name', 'description', 'build', 'bottles', 'served', 'tags', 'on', 'notes', 'url',
+            'name', 'description', 'build', 'bottles', 'served', 'tags', 'on', 'notes', 'url', 'strength',
         ]);
+});
+
+it('hands the model the site\'s strength estimate for one glass', function (): void {
+    expect(summarised('hot-buttered-rum')->payload()['strength'])->toBe([
+        'abv' => 11.4,
+        'shots' => 1.4,
+        'volume_oz' => 7.5,
+    ]);
+});
+
+/**
+ * Without the caveat Sasha states a ceiling as a fact: the soda nobody
+ * measured makes the real drink longer, and so weaker, than the figure.
+ */
+it('carries a strength caveat with the figures, and only the caveat that applies', function (): void {
+    expect(summarised('gin-basil-smash')->payload()['strength'])->toBe([
+        'abv' => 18.2,
+        'shots' => 1.6,
+        'volume_oz' => 5.2,
+        'caveats' => ['unmeasured_toppers' => ['Soda water (to top)']],
+    ]);
+});
+
+it('hands the model no strength for a drink the site could not measure', function (): void {
+    expect(summarised('midnight-rambler')->payload()['strength'])->toBeNull();
+});
+
+it('quotes no cost for a drink', function (): void {
+    $payload = json_encode(summarised('gin-basil-smash')->payload());
+
+    expect(strtolower($payload))->not->toContain('cost');
 });
 
 /**

@@ -21,6 +21,17 @@ class HouseIngredient extends Model
     protected $guarded = [];
 
     /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            // A percentage, 57 for 57%. Null is unknown, never zero.
+            'abv' => 'float',
+        ];
+    }
+
+    /**
      * @return BelongsTo<HouseRecipe, $this>
      */
     public function recipe(): BelongsTo

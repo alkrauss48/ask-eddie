@@ -2,6 +2,8 @@
 
 namespace App\Services\Retrieval;
 
+use App\Enums\MenuSort;
+
 /**
  * Which drinks a guest would and would not have.
  *
@@ -59,6 +61,9 @@ readonly class MenuQuery
         public ?string $temperature = null,
         public ?string $prepTime = null,
         public ?string $menu = null,
+        public ?float $maxAbv = null,
+        public ?float $minAbv = null,
+        public ?MenuSort $sort = null,
         public int $limit = 8,
     ) {}
 
@@ -115,7 +120,20 @@ readonly class MenuQuery
             && $this->excluded() === []
             && $this->withIngredients === []
             && $this->withoutIngredients === []
-            && $this->menu === null;
+            && $this->menu === null
+            && ! $this->limitsStrength();
+    }
+
+    /**
+     * Whether the question puts a number on how strong a drink may be.
+     *
+     * The Alcohol Level tag answers "something stiff"; it cannot answer "under
+     * 15%". These bounds can, and a drink the site could not measure is left
+     * out by either, because nothing shows it to be under a limit.
+     */
+    public function limitsStrength(): bool
+    {
+        return $this->maxAbv !== null || $this->minAbv !== null;
     }
 
     /**

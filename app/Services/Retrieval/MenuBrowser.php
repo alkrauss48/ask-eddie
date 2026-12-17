@@ -27,7 +27,9 @@ use Illuminate\Support\Str;
  * by id. A drink the house put on a menu and in a flight is one it leans on,
  * which is a better answer to "what's good?" than whichever title sorts first;
  * the title and the id after it are there so a repeated question gives a
- * repeated answer.
+ * repeated answer. A strength sort replaces the first of those, and only the
+ * first: "the strongest thing you make" is a question about ABV, and the title
+ * and id still settle a tie.
  */
 class MenuBrowser
 {
@@ -45,13 +47,19 @@ class MenuBrowser
      */
     public function browse(MenuQuery $query): Collection
     {
-        return $this->filtered($query)
+        $builder = $this->filtered($query)
             // Three relations, eager loaded. A browse of eight drinks that
             // reached for its ingredient lines per row would cost twenty-five
             // queries to answer "what's good".
-            ->with(['cocktailIngredients.ingredient', 'tags', 'collections'])
-            ->withCount('collections')
-            ->orderByDesc('collections_count')
+            ->with(['cocktailIngredients.ingredient', 'tags', 'collections']);
+
+        if ($query->sort === null) {
+            $builder->withCount('collections')->orderByDesc('collections_count');
+        } else {
+            $builder->orderByRaw($query->sort->orderBy());
+        }
+
+        return $builder
             ->orderBy('title')
             ->orderBy('id')
             ->limit(max(1, $query->limit))
@@ -211,6 +219,16 @@ class MenuBrowser
 
         if ($query->menu !== null && trim($query->menu) !== '') {
             $builder->whereHas('collections', fn (Builder $collections) => $this->whereCollectionIs($collections, $query->menu));
+        }
+
+        // A null abv compares as unknown, so either bound leaves an unmeasured
+        // drink out -- which is the point: nothing shows it to be under 15%.
+        if ($query->maxAbv !== null) {
+            $builder->where('abv', '<=', $query->maxAbv);
+        }
+
+        if ($query->minAbv !== null) {
+            $builder->where('abv', '>=', $query->minAbv);
         }
 
         return $builder;

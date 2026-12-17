@@ -53,6 +53,15 @@ class StatusCommand extends Command
             ['collections', (string) HouseCollection::query()->where('kind', 'collection')->count(), $this->expected($counts, 'collections')],
         ]);
 
+        // A missed import of the site's strength estimates reads "0 of 156"
+        // here rather than as drinks Sasha quietly cannot sort or filter.
+        $measured = HouseCocktail::query()->whereNotNull('abv')->count();
+        $this->line(sprintf(
+            'Strength: %s of %d cocktail(s) measured.',
+            $measured === $cocktails ? (string) $measured : "<fg=yellow>{$measured}</>",
+            $cocktails,
+        ));
+
         $this->table(
             ['Chunks', 'Total', 'Embedded'],
             array_map(fn (HouseSourceType $type): array => $this->chunkRow($type), HouseSourceType::cases()),

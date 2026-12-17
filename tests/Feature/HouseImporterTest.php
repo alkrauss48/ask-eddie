@@ -126,6 +126,49 @@ it('prefers the site label over the catalog title on a line that has one', funct
         ->and($garnish->line())->toBe('Garnish: Lemon twist');
 });
 
+it('imports the site\'s strength estimate onto a cocktail', function (): void {
+    importHouse();
+
+    $cocktail = HouseCocktail::firstWhere('slug', 'hot-buttered-rum');
+
+    expect($cocktail->abv)->toBe(11.4)
+        ->and($cocktail->shots)->toBe(1.4)
+        ->and($cocktail->volume_oz)->toBe(7.5)
+        ->and($cocktail->strength_caveats)->toBeNull();
+});
+
+it('keeps the strength caveats the site raised', function (): void {
+    importHouse();
+
+    expect(HouseCocktail::firstWhere('slug', 'gin-basil-smash')->strength_caveats)->toBe([
+        'unknown_abv' => [],
+        'unmeasured_toppers' => ['Soda water (to top)'],
+    ]);
+});
+
+/**
+ * "Unmeasured" must never read as "0%", or the drink sorts as the lightest on
+ * the menu.
+ */
+it('leaves every strength figure null for a drink the site could not measure', function (): void {
+    importHouse();
+
+    $cocktail = HouseCocktail::firstWhere('slug', 'midnight-rambler');
+
+    expect($cocktail->abv)->toBeNull()
+        ->and($cocktail->shots)->toBeNull()
+        ->and($cocktail->volume_oz)->toBeNull()
+        ->and($cocktail->strength_caveats)->toBeNull();
+});
+
+it('keeps an unknown ingredient ABV unknown rather than zero', function (): void {
+    importHouse();
+
+    expect(HouseIngredient::firstWhere('slug', 'rye-whiskey')->abv)->toBeNull()
+        ->and(HouseIngredient::firstWhere('slug', 'blackberry-syrup')->abv)->toBe(0.0)
+        ->and(HouseIngredient::firstWhere('slug', 'tanqueray')->abv)->toBe(47.3);
+});
+
 it('links an ingredient to the recipe that makes it', function (): void {
     importHouse();
 

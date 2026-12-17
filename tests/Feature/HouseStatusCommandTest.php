@@ -29,6 +29,18 @@ it('reports the catalog against the export and the chunks against the embeddings
 });
 
 /**
+ * A missed import of the strength estimates would otherwise only show up as
+ * drinks Sasha cannot sort; the fixture leaves Midnight Rambler unmeasured.
+ */
+it('counts the cocktails the site measured against the cocktail total', function (): void {
+    importHouse();
+
+    $this->artisan('house:status')
+        ->expectsOutputToContain('2 of 3 cocktail(s) measured')
+        ->assertSuccessful();
+});
+
+/**
  * Deliberately no --verify of its own: a third verifier unioning the other two
  * would drift out of sync the first time an invariant was added to only one,
  * and the drift would be a green run that checked less than it used to.
